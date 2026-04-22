@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inferno Test Dashboard</title>
+<style>
+  :root {
+    --bg: #0f1117; --surface: #1a1d27; --surface2: #242836; --border: #2e3346;
+    --text: #e4e7ef; --text2: #8b90a5; --accent: #6366f1; --accent-hover: #818cf8;
+    --green: #22c55e; --red: #ef4444; --yellow: #eab308; --blue: #3b82f6;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:var(--bg); color:var(--text); min-height:100vh; padding:24px; }
+  h1 { font-size:1.6rem; margin-bottom:4px; }
+  .subtitle { color:var(--text2); font-size:0.9rem; margin-bottom:24px; }
+  .panel { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:20px; margin-bottom:20px; }
+  .panel h2 { font-size:1rem; margin-bottom:14px; color:var(--text2); text-transform:uppercase; letter-spacing:0.05em; font-weight:600; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .field { display:flex; flex-direction:column; gap:4px; }
+  .field label { font-size:0.8rem; color:var(--text2); font-weight:500; }
+  .field input, .field select { background:var(--surface2); border:1px solid var(--border); border-radius:8px; padding:10px 12px; color:var(--text); font-size:0.9rem; outline:none; transition:border-color .2s; }
+  .field input:focus, .field select:focus { border-color:var(--accent); }
+  .actions { display:flex; gap:12px; margin-top:16px; align-items:center; flex-wrap:wrap; }
+  .btn { padding:10px 24px; border:none; border-radius:8px; font-size:0.9rem; font-weight:600; cursor:pointer; transition:all .2s; }
+  .btn-primary { background:var(--accent); color:#fff; }
+  .btn-primary:hover { background:var(--accent-hover); }
+  .btn-primary:disabled { opacity:.5; cursor:not-allowed; }
+  .btn-danger { background:var(--red); color:#fff; }
+  .btn-danger:hover { opacity:.85; }
+  .status-text { color:var(--text2); font-size:.85rem; }
+
+  /* Progress */
+  .progress-wrap { display:none; }
+  .progress-wrap.visible { display:block; }
+  .progress-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+  .progress-bar { height:8px; background:var(--surface2); border-radius:4px; overflow:hidden; }
+  .progress-fill { height:100%; background:linear-gradient(90deg,var(--accent),var(--blue)); border-radius:4px; transition:width .4s ease; width:0%; }
+
+  /* Summary badges */
+  .summary-row { display:flex; gap:16px; margin-top:12px; flex-wrap:wrap; }
+  .badge { padding:6px 14px; border-radius:20px; font-size:.85rem; font-weight:600; }
+  .badge-pass { background:rgba(34,197,94,.15); color:var(--green); }
+  .badge-fail { background:rgba(239,68,68,.15); color:var(--red); }
+  .badge-skip { background:rgba(234,179,8,.15); color:var(--yellow); }
+  .badge-total { background:rgba(99,102,241,.15); color:var(--accent); }
+
+  /* Test list */
+  .test-list { list-style:none; }
+  .test-item { padding:12px 16px; border-bottom:1px solid var(--border); display:flex; align-items:flex-start; gap:12px; }
+  .test-item:last-child { border-bottom:none; }
+  .test-icon { font-size:1.1rem; flex-shrink:0; margin-top:2px; }
+  .test-info { flex:1; min-width:0; }
+  .test-name { font-weight:500; font-size:.9rem; }
+  .test-id { color:var(--text2); font-size:.75rem; margin-top:2px; }
+  .test-error { margin-top:6px; }
+  .test-error summary { color:var(--red); font-size:.8rem; cursor:pointer; }
+  .test-error pre { background:var(--surface2); padding:10px; border-radius:6px; font-size:.78rem; color:var(--text2); overflow-x:auto; margin-top:4px; white-space:pre-wrap; word-break:break-word; }
+  .test-group-header { padding:10px 16px; background:var(--surface2); font-weight:600; font-size:.85rem; color:var(--accent); border-bottom:1px solid var(--border); }
+  .timestamp { color:var(--text2); font-size:.8rem; margin-top:8px; }
+  .hidden { display:none; }
+
+  /* Log */
+  .log-panel { max-height:200px; overflow-y:auto; font-family:'SF Mono',Menlo,monospace; font-size:.78rem; color:var(--text2); padding:10px; background:var(--surface2); border-radius:8px; margin-top:12px; }
+  .log-panel .log-err { color:var(--red); }
+  .log-panel .log-ok { color:var(--green); }
+</style>
+</head>
+<body>
+
+<h1>🔥 Inferno Test Dashboard</h1>
+<p class="subtitle">SMART App Launch — Ad Hoc Test Runner</p>
+
+<!-- Config -->
+<div class="panel" id="configPanel">
+  <h2>Configuration</h2>
+  <div class="grid2">
+    <div class="field">
+      <label>FHIR Server URL</label>
+      <input id="cfgFhirUrl" value="https://fhir.quorum-md.com/fhir">
+    </div>
+    <div class="field">
+      <label>Auth Server URL</label>
+      <input id="cfgAuthUrl" value="https://auth.quorum-md.com/realms/smart">
+    </div>
+    <div class="field">
+      <label>Client ID</label>
+      <input id="cfgClientId" value="smart_inferno_client">
+    </div>
+    <div class="field">
+      <label>Client Secret</label>
+      <input id="cfgClientSecret" type="password" value="smart_inferno_secret_staging_2026">
+    </div>
+    <div class="field">
+      <label>Test Suite</label>
+      <select id="cfgSuite"><option value="">Loading suites…</option></select>
+    </div>
+    <div class="field">
+      <label>Auth Type</label>
+      <select id="cfgAuthType">
+        <option value="symmetric" selected>Confidential Symmetric</option>
+        <option value="public">Public</option>
+        <option value="asymmetric">Confidential Asymmetric</option>
+      </select>
+    </div>
+  </div>
+  <div class="actions">
+    <button class="btn btn-primary" id="btnRun" onclick="runTests()">▶ Run Tests</button>
+    <button class="btn btn-danger hidden" id="btnStop" onclick="stopTests()">⏹ Stop</button>
+    <span class="status-text" id="statusText"></span>
+  </div>
+</div>
+
+<!-- Progress -->
+<div class="panel progress-wrap" id="progressSection">
+  <div class="progress-header">
+    <h2>Progress</h2>
+    <span class="status-text" id="progressCount">0 / 0</span>
+  </div>
+  <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="summary-row" id="summaryRow"></div>
+  <div class="timestamp" id="timestampInfo"></div>
+</div>
+
+<!-- Results -->
+<div class="panel progress-wrap" id="resultsSection">
+  <h2>Test Results</h2>
+  <ul class="test-list" id="testList"></ul>
+</div>
+
+<!-- Log -->
+<div class="panel">
+  <h2>Activity Log</h2>
+  <div class="log-panel" id="logPanel"></div>
+</div>
+
+<script>
+const API = '/api';
+let suites = [];
+let running = false;
+let aborted = false;
+let sessionId = null;
+let pollTimer = null;
+
+// --- Logging ---
+function log(msg, cls) {
+  const el = document.getElementById('logPanel');
+  const line = document.createElement('div');
+  if (cls) line.className = cls;
+  line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+  el.appendChild(line);
+  el.scrollTop = el.scrollHeight;
+}
+
+// --- Load suites on startup ---
+async function loadSuites() {
+  try {
+    const res = await fetch(`${API}/test_suites`);
+    suites = await res.json();
+    const sel = document.getElementById('cfgSuite');
+    sel.innerHTML = '';
+    suites.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.id;
+      opt.textContent = `${s.title} (${s.test_count} tests)`;
+      if (s.id === 'smart_stu2') opt.selected = true;
+      sel.appendChild(opt);
+    });
+    log(`Loaded ${suites.length} test suites`, 'log-ok');
+  } catch (e) {
+    log('Failed to load suites: ' + e.message, 'log-err');
+  }
+}
+
+// --- Fetch suite detail with test groups ---
+async function fetchSuiteDetail(suiteId) {
+  const res = await fetch(`${API}/test_suites/${suiteId}`);
+  if (!res.ok) throw new Error(`Failed to fetch suite: ${res.status}`);
+  return await res.json();
+}
+
+// --- Flatten test groups to get all leaf groups (runnable) ---
+function flattenGroups(groups, out = []) {
+  for (const g of groups) {
+    if (g.test_groups && g.test_groups.length > 0) {
+      flattenGroups(g.test_groups, out);
+    } else {
+      out.push(g);
+    }
+  }
+  return out;
+}
+
+// --- Get all groups (including parents) for display ---
+function collectAllGroups(groups, depth = 0, out = []) {
+  for (const g of groups) {
+    out.push({ ...g, depth, isLeaf: !g.test_groups || g.test_groups.length === 0 });
+    if (g.test_groups && g.test_groups.length > 0) {
+      collectAllGroups(g.test_groups, depth + 1, out);
+    }
+  }
+  return out;
+}
+
+// --- Build inputs array for session creation ---
+function buildInputs() {
+  const fhirUrl = document.getElementById('cfgFhirUrl').value;
+  const authUrl = document.getElementById('cfgAuthUrl').value;
+  const clientId = document.getElementById('cfgClientId').value;
+  const clientSecret = document.getElementById('cfgClientSecret').value;
+  const authType = document.getElementById('cfgAuthType').value;
+
+  // Auth info JSON structure for Inferno's auth_info type inputs
+  const standaloneAuthInfo = JSON.stringify({
+    auth_type: authType,
+    client_id: clientId,
+    client_secret: clientSecret,
+    requested_scopes: 'launch/patient openid fhirUser offline_access patient/*.rs',
+    pkce_support: 'enabled',
+    pkce_code_challenge_method: 'S256',
+    use_discovery: 'true',
+    auth_request_method: 'GET',
+    token_url: `${authUrl}/protocol/openid-connect/token`,
+    authorization_url: `${authUrl}/protocol/openid-connect/auth`
+  });
+
+  const ehrAuthInfo = JSON.stringify({
+    auth_type: authType,
+    client_id: clientId,
+    client_secret: clientSecret,
+    requested_scopes: 'launch openid fhirUser offline_access patient/*.rs',
+    pkce_support: 'enabled',
+    pkce_code_challenge_method: 'S256',
+    use_discovery: 'true',
+    auth_request_method: 'GET',
+    token_url: `${authUrl}/protocol/openid-connect/token`,
+    authorization_url: `${authUrl}/protocol/openid-connect/auth`
+  });
+
+  const backendAuthInfo = JSON.stringify({
+    auth_type: 'backend_services',
+    client_id: clientId,
+    client_secret: clientSecret,
+    use_discovery: 'true',
+    token_url: `${authUrl}/protocol/openid-connect/token`
+  });
+
+  return [
+    { name: 'url', value: fhirUrl },
+    { name: 'standalone_smart_auth_info', value: standaloneAuthInfo },
+    { name: 'ehr_smart_auth_info', value: ehrAuthInfo },
+    { name: 'backend_services_smart_auth_info', value: backendAuthInfo }
+  ];
+}
+
+// --- Status icon mapping ---
+function statusIcon(result) {
+  const map = { pass: '✅', fail: '❌', skip: '⚠️', omit: '⚠️', error: '❌', cancel: '🚫', wait: '⏳', running: '🔄' };
+  return map[result] || '⬜';
+}
+
+// --- Render test list ---
+function renderTests(allGroups, resultMap) {
+  const list = document.getElementById('testList');
+  list.innerHTML = '';
+  for (const g of allGroups) {
+    if (!g.isLeaf) {
+      const header = document.createElement('div');
+      header.className = 'test-group-header';
+      header.style.paddingLeft = (12 + g.depth * 16) + 'px';
+      const icon = resultMap[g.id] ? statusIcon(resultMap[g.id].result) : '📂';
+      header.textContent = `${icon} ${g.short_id || ''} ${g.title}`;
+      list.appendChild(header);
+    } else {
+      const item = document.createElement('li');
+      item.className = 'test-item';
+      item.style.paddingLeft = (12 + g.depth * 16) + 'px';
+      const info = resultMap[g.id];
+      const icon = info ? statusIcon(info.result) : '⬜';
+      let errorHtml = '';
+      if (info && info.result === 'fail' && info.messages && info.messages.length) {
+        const msgs = info.messages.map(m => m.message || m).join('\n');
+        errorHtml = `<details class="test-error"><summary>Error details</summary><pre>${escHtml(msgs)}</pre></details>`;
+      }
+      item.innerHTML = `
+        <span class="test-icon">${icon}</span>
+        <div class="test-info">
+          <div class="test-name">${escHtml(g.title || g.id)}</div>
+          <div class="test-id">${escHtml(g.short_id || '')} · ${escHtml(g.id)}</div>
+          ${errorHtml}
+        </div>`;
+      list.appendChild(item);
+    }
+  }
+}
+
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// --- Update progress ---
+function updateProgress(completed, total, counts) {
+  document.getElementById('progressCount').textContent = `${completed} / ${total}`;
+  const pct = total > 0 ? (completed / total * 100) : 0;
+  document.getElementById('progressFill').style.width = pct + '%';
+
+  const row = document.getElementById('summaryRow');
+  row.innerHTML = `
+    <span class="badge badge-pass">✅ ${counts.pass || 0} pass</span>
+    <span class="badge badge-fail">❌ ${counts.fail || 0} fail</span>
+    <span class="badge badge-skip">⚠️ ${counts.skip || 0} skip</span>
+    <span class="badge badge-total">📊 ${total} total</span>`;
+}
+
+// --- Poll a single test run until done ---
+async function pollTestRun(runId) {
+  while (true) {
+    if (aborted) return null;
+    await sleep(2000);
+    try {
+      const res = await fetch(`${API}/test_runs/${runId}`);
+      if (!res.ok) { log(`Poll error: ${res.status}`, 'log-err'); continue; }
+      const run = await res.json();
+      if (run.status === 'done' || run.status === 'cancelling' || run.status === 'cancelled') {
+        return run;
+      }
+    } catch (e) {
+      log(`Poll error: ${e.message}`, 'log-err');
+    }
+  }
+}
+
+// --- Extract results from test run ---
+function extractResults(run, resultMap) {
+  if (run.results) {
+    for (const r of run.results) {
+      resultMap[r.test_id] = r;
+      // Also map by test_group_id if present
+      if (r.test_group_id) resultMap[r.test_group_id] = r;
+    }
+  }
+}
+
+// --- Poll session for all results ---
+async function pollSessionResults(sessId) {
+  try {
+    const res = await fetch(`${API}/test_sessions/${sessId}`);
+    if (!res.ok) return {};
+    const sess = await res.json();
+    const resultMap = {};
+    if (sess.test_runs) {
+      for (const run of sess.test_runs) {
+        if (run.results) {
+          for (const r of run.results) {
+            resultMap[r.test_id || r.test_group_id] = r;
+          }
+        }
+      }
+    }
+    return resultMap;
+  } catch { return {}; }
+}
+
+// --- Main run ---
+async function runTests() {
+  const suiteId = document.getElementById('cfgSuite').value;
+  if (!suiteId) { log('Select a test suite first', 'log-err'); return; }
+
+  running = true;
+  aborted = false;
+  document.getElementById('btnRun').disabled = true;
+  document.getElementById('btnStop').classList.remove('hidden');
+  document.getElementById('progressSection').classList.add('visible');
+  document.getElementById('resultsSection').classList.add('visible');
+  document.getElementById('statusText').textContent = 'Loading suite…';
+  const startTime = new Date();
+
+  try {
+    // 1. Get suite structure
+    log(`Fetching suite detail: ${suiteId}`);
+    const suite = await fetchSuiteDetail(suiteId);
+    const topGroups = suite.test_groups || [];
+    const allDisplay = collectAllGroups(topGroups);
+    const leafGroups = flattenGroups(topGroups);
+    const totalGroups = leafGroups.length;
+    log(`Found ${totalGroups} runnable test groups across ${topGroups.length} top-level groups`);
+
+    const resultMap = {};
+    let completed = 0;
+    const counts = { pass: 0, fail: 0, skip: 0 };
+    renderTests(allDisplay, resultMap);
+    updateProgress(0, totalGroups, counts);
+
+    // 2. Create session
+    log('Creating test session…');
+    document.getElementById('statusText').textContent = 'Creating session…';
+    const inputs = buildInputs();
+    const sessRes = await fetch(`${API}/test_sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ test_suite_id: suiteId, suite_options: [] })
+    });
+    if (!sessRes.ok) {
+      const errText = await sessRes.text();
+      throw new Error(`Session creation failed (${sessRes.status}): ${errText}`);
+    }
+    const session = await sessRes.json();
+    sessionId = session.id;
+    log(`Session created: ${sessionId}`, 'log-ok');
+
+    // 3. Run each leaf group sequentially
+    for (let i = 0; i < leafGroups.length; i++) {
+      if (aborted) { log('Aborted by user', 'log-err'); break; }
+      const group = leafGroups[i];
+      document.getElementById('statusText').textContent = `Running ${group.short_id || ''} ${group.title}…`;
+      log(`Starting: ${group.short_id || ''} ${group.title}`);
+
+      // Mark running
+      resultMap[group.id] = { result: 'running' };
+      renderTests(allDisplay, resultMap);
+
+      try {
+        const runRes = await fetch(`${API}/test_sessions/${sessionId}/test_runs`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ test_group_id: group.id, inputs })
+        });
+
+        if (!runRes.ok) {
+          const errBody = await runRes.text();
+          log(`Run failed for ${group.id}: ${runRes.status} — ${errBody}`, 'log-err');
+          resultMap[group.id] = { result: 'error', messages: [{ message: errBody }] };
+          counts.fail++;
+        } else {
+          const runData = await runRes.json();
+          const runId = runData.id;
+          log(`Test run started: ${runId}`);
+
+          // Poll until done
+          const finishedRun = await pollTestRun(runId);
+          if (finishedRun) {
+            // Get full results from session
+            const sessResults = await pollSessionResults(sessionId);
+            Object.assign(resultMap, sessResults);
+
+            // Count this group's result
+            const groupResult = resultMap[group.id];
+            if (groupResult) {
+              if (groupResult.result === 'pass') counts.pass++;
+              else if (groupResult.result === 'fail' || groupResult.result === 'error') counts.fail++;
+              else counts.skip++;
+            }
+            log(`Finished: ${group.short_id || ''} ${group.title} → ${groupResult?.result || 'unknown'}`,
+              groupResult?.result === 'pass' ? 'log-ok' : groupResult?.result === 'fail' ? 'log-err' : '');
+          }
+        }
+      } catch (e) {
+        log(`Error running ${group.id}: ${e.message}`, 'log-err');
+        resultMap[group.id] = { result: 'error', messages: [{ message: e.message }] };
+        counts.fail++;
+      }
+
+      completed++;
+      updateProgress(completed, totalGroups, counts);
+      renderTests(allDisplay, resultMap);
+    }
+
+    // Done
+    const elapsed = ((Date.now() - startTime.getTime()) / 1000).toFixed(1);
+    document.getElementById('timestampInfo').textContent = `Started: ${startTime.toLocaleString()} · Duration: ${elapsed}s`;
+    document.getElementById('statusText').textContent = aborted ? 'Stopped' : 'Complete';
+    log(aborted ? 'Test run stopped' : `All test groups complete in ${elapsed}s`, aborted ? 'log-err' : 'log-ok');
+
+  } catch (e) {
+    log('Fatal error: ' + e.message, 'log-err');
+    document.getElementById('statusText').textContent = 'Error';
+  } finally {
+    running = false;
+    document.getElementById('btnRun').disabled = false;
+    document.getElementById('btnStop').classList.add('hidden');
+  }
+}
+
+function stopTests() {
+  aborted = true;
+  log('Stopping after current test group…', 'log-err');
+  document.getElementById('statusText').textContent = 'Stopping…';
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// Init
+loadSuites();
+</script>
+</body>
+</html>
